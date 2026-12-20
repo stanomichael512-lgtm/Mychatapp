@@ -1,6 +1,6 @@
 import http from 'http';
 let msgs=[],users={},icons={};
-const iconUrl=s=>`https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/WhatsApp.svg/${s}px-WhatsApp.svg.png`;
+const iconUrl=s=>`https://placehold.co/${s}x${s}/075e54/ffffff/png?text=M`;
 const page=`<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Mychatapp</title><link rel=manifest href=/manifest.json><link rel=icon href=/icon-192.png><style>
 body{margin:0;font-family:sans-serif;background:#ece5dd}header{background:#075e54;color:#fff;padding:10px;display:flex;align-items:center;gap:10px}
 header img{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#fff;cursor:pointer}#users{display:flex;gap:8px;overflow:auto;padding:8px;background:#fff}
