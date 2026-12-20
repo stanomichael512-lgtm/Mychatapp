@@ -37,19 +37,19 @@ input{padding:12px;margin:6px;width:80%}
 </style></head><body>
 <header><span id="title">MyChat - Group</span><button id="bell">🔔</button></header>
 <div id="login">
-<h3>Karibu MyChat</h3>
-<input id="name" placeholder="Jina lako"><br>
+<h3>Welcome to MyChat</h3>
+<input id="name" placeholder="Your name"><br>
 <input id="photo" type="file" accept="image/*"><br>
-<button id="join">Ingia</button>
+<button id="join">Join</button>
 </div>
 <div id="people"></div>
 <div id="chat" style="display:none"></div>
 <div id="emojis"></div>
 <div id="bar" style="display:none">
 <button id="emojiBtn">😀</button>
-<input id="txt" placeholder="Andika ujumbe...">
+<input id="txt" placeholder="Type a message...">
 <button id="micBtn">🎤</button>
-<button id="send">Tuma</button>
+<button id="send">Send</button>
 </div>
 <script>
 let me=localStorage.getItem('name')||'',myPhoto=localStorage.getItem('photo')||'',last=0,first=true;
@@ -75,7 +75,7 @@ document.getElementById('chat').onclick=e=>{
   openChat(el.dataset.name);
 };
 document.getElementById('micBtn').onclick=async()=>{
-  if(current=='inbox'){alert('Chagua mtu kwanza kwa Inbox');return;}
+  if(current=='inbox'){alert('Choose a person from Inbox first');return;}
   let btn=document.getElementById('micBtn');
   if(recording){recorder.stop();return;}
   try{
@@ -95,13 +95,13 @@ document.getElementById('micBtn').onclick=async()=>{
       r.readAsDataURL(blob);
     };
     recorder.start();recording=true;btn.textContent='⏹️';btn.classList.add('rec');
-  }catch(e){alert('Ruhusu microphone kwanza');}
+  }catch(e){alert('Please allow microphone access first');}
 };
 document.getElementById('bell').onclick=async()=>{
-  if(!('Notification' in window)){alert('Simu hii haisupport notifications');return;}
+  if(!('Notification' in window)){alert('This phone does not support notifications');return;}
   let p=await Notification.requestPermission();
-  alert(p=='granted'?'Notifications zimewashwa ✅':'Notifications zimekataliwa');
-  if(p=='granted')notify('MyChat','Notifications zinafanya kazi 🎉');
+  alert(p=='granted'?'Notifications are on ✅':'Notifications were blocked');
+  if(p=='granted')notify('MyChat','Notifications are working 🎉');
 };
 function notify(title,body){
   if(!('Notification' in window)||Notification.permission!='granted')return;
@@ -122,7 +122,7 @@ function heartbeat(){
 }
 document.getElementById('join').onclick=()=>{
   me=document.getElementById('name').value.trim();
-  if(!me){alert('Weka jina');return;}
+  if(!me){alert('Please enter your name');return;}
   let f=document.getElementById('photo').files[0];
   if(f){let r=new FileReader();r.onload=()=>{myPhoto=r.result;save();};r.readAsDataURL(f);}
   else save();
@@ -138,8 +138,8 @@ async function load(){
   let unreadTotal=data.filter(m=>m.to==me&&!(m.readBy||[]).includes(me)).length;
   document.getElementById('people').innerHTML=
     '<span class="person '+(current=='inbox'?'active':'')+'" data-name="inbox">📥 Inbox '+
-    (unreadTotal?'<span class="badge">'+unreadTotal+'</span>':'')+'<br><small>DM zako</small></span> '+
-    '<span class="person '+(current=='group'?'active':'')+'" data-name="group">👥 Group<br><small>wote</small></span> '+
+    (unreadTotal?'<span class="badge">'+unreadTotal+'</span>':'')+'<br><small>your DMs</small></span> '+
+    '<span class="person '+(current=='group'?'active':'')+'" data-name="group">👥 Group<br><small>everyone</small></span> '+
     people.filter(p=>p.name!=me).map(p=>
     '<span class="person '+(current==p.name?'active':'')+'" data-name="'+p.name+'">'+
     (p.online?'🟢 ':'⚪ ')+(p.photo?'<img src="'+p.photo+'"> ':'')+p.name+
@@ -162,10 +162,10 @@ async function load(){
       return '<div class="inboxItem" data-name="'+n+'">'+
       (person.photo?'<img src="'+person.photo+'">':'<span style="font-size:36px">👤</span>')+
       '<div class="info"><b>'+(person.online?'🟢 ':'⚪ ')+n+'</b>'+
-      '<div class="last">'+(lastMsg.name==me?'Wewe: ':'')+lastMsg.text+'</div></div>'+
+      '<div class="last">'+(lastMsg.name==me?'You: ':'')+lastMsg.text+'</div></div>'+
       (unread?'<span class="badge">'+unread+'</span>':'')+'</div>';
     }).join('')
-    :'<p style="text-align:center;color:#666">Inbox iko empty 📥<br>Hakuna DM bado</p>';
+    :'<p style="text-align:center;color:#666">Inbox is empty 📥<br>No DMs yet</p>';
     return;
   }
   let shown=data.filter(m=>current=='group'
@@ -180,13 +180,13 @@ async function load(){
     return '<div class="m '+(m.name==me?'me':'')+'">'+(m.photo?'<img src="'+m.photo+'"> ':'')+
     '<b>'+m.name+'</b><br>'+(m.audio?'<audio controls src="'+m.audio+'"></audio>':m.text)+tick+'</div>';
   }).join('')
-    :'<p style="text-align:center;color:#666">Hakuna messages hapa bado, anza kuandika 👇</p>';
+    :'<p style="text-align:center;color:#666">No messages here yet, start typing 👇</p>';
   window.scrollTo(0,document.body.scrollHeight);
 }
 document.getElementById('send').onclick=sendMsg;
 document.getElementById('txt').onkeydown=e=>{if(e.key=='Enter')sendMsg();};
 async function sendMsg(){
-  if(current=='inbox'){alert('Chagua mtu kwanza kwa Inbox');return;}
+  if(current=='inbox'){alert('Choose a person from Inbox first');return;}
   let t=document.getElementById('txt').value.trim();if(!t)return;
   document.getElementById('txt').value='';box.style.display='none';
   await fetch('/send',{method:'POST',headers:{'Content-Type':'application/json'},
