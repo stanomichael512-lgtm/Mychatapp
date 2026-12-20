@@ -8,13 +8,18 @@ const page=`<!doctype html><html><head><meta charset="utf-8">
 <style>
 body{font-family:sans-serif;margin:0;background:#ece5dd}
 header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;justify-content:space-between}
-#chat{padding:10px;padding-bottom:80px}
+#chat{padding:10px;padding-bottom:140px}
 .m{background:#fff;border-radius:8px;padding:8px;margin:6px 0;max-width:80%}
 .me{background:#dcf8c6;margin-left:auto}
 .m img{width:32px;height:32px;border-radius:50%;vertical-align:middle}
+.m audio{width:220px;max-width:100%}
 #bar{position:fixed;bottom:0;left:0;right:0;background:#f0f0f0;padding:8px;display:flex;gap:6px}
-#txt{flex:1;padding:12px;border-radius:20px;border:1px solid #ccc}
-button{background:#25d366;border:0;border-radius:20px;padding:12px 16px;color:#fff}
+#txt{flex:1;padding:12px;border-radius:20px;border:1px solid #ccc;min-width:0}
+button{background:#25d366;border:0;border-radius:20px;padding:12px 14px;color:#fff}
+#emojiBtn,#micBtn{background:#fff;font-size:20px;padding:8px 10px}
+#micBtn.rec{background:#ff3b30}
+#emojis{display:none;position:fixed;bottom:65px;left:0;right:0;background:#fff;padding:10px;font-size:28px;line-height:1.6;max-height:200px;overflow:auto}
+#emojis span{cursor:pointer;padding:4px}
 #login{padding:20px;text-align:center}
 input{padding:12px;margin:6px;width:80%}
 </style></head><body>
@@ -26,13 +31,51 @@ input{padding:12px;margin:6px;width:80%}
 <button id="join">Ingia</button>
 </div>
 <div id="chat" style="display:none"></div>
+<div id="emojis"></div>
 <div id="bar" style="display:none">
+<button id="emojiBtn">😀</button>
 <input id="txt" placeholder="Andika ujumbe...">
+<button id="micBtn">🎤</button>
 <button id="send">Tuma</button>
 </div>
 <script>
 let me=localStorage.getItem('name')||'',myPhoto=localStorage.getItem('photo')||'',last=0,first=true;
+let recorder=null,chunks=[],recording=false;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
+let list='😀😁😂🤣😊😍😘😎🤩🥳😢😭😡👍👎👏🙏💪🔥❤️💔🎉🎂⚽🏀🚗📱💰✅❌⭐🌹☀️🌙🍕🍔☕';
+let box=document.getElementById('emojis');
+box.innerHTML=[...list].map(e=>'<span>'+e+'</span>').join('');
+box.onclick=e=>{
+  if(e.target.tagName=='SPAN'){
+    let t=document.getElementById('txt');t.value+=e.target.textContent;t.focus();
+  }
+};
+document.getElementById('emojiBtn').onclick=()=>{
+  box.style.display=box.style.display=='block'?'none':'block';
+};
+document.getElementById('micBtn').onclick=async()=>{
+  let btn=document.getElementById('micBtn');
+  if(recording){recorder.stop();return;}
+  try{
+    let stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    recorder=new MediaRecorder(stream);chunks=[];
+    recorder.ondataavailable=e=>chunks.push(e.data);
+    recorder.onstop=()=>{
+      recording=false;btn.textContent='🎤';btn.classList.remove('rec');
+      stream.getTracks().forEach(t=>t.stop());
+      let blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+      let r=new FileReader();
+      r.onload=async()=>{
+        await fetch('/send',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:me,photo:myPhoto,text:'🎤 Voice note',audio:r.result})});
+        load();
+      };
+      r.readAsDataURL(blob);
+    };
+    recorder.start();recording=true;
+    btn.textContent='⏹️';btn.classList.add('rec');
+  }catch(e){alert('Ruhusu microphone kwanza');}
+};
 document.getElementById('bell').onclick=async()=>{
   if(!('Notification' in window)){alert('Simu hii haisupport notifications');return;}
   let p=await Notification.requestPermission();
@@ -71,7 +114,7 @@ async function load(){
   first=false;last=data.length;
   document.getElementById('chat').innerHTML=data.map(m=>
     '<div class="m '+(m.name==me?'me':'')+'">'+(m.photo?'<img src="'+m.photo+'"> ':'')+
-    '<b>'+m.name+'</b><br>'+m.text+'</div>').join('');
+    '<b>'+m.name+'</b><br>'+(m.audio?'<audio controls src="'+m.audio+'"></audio>':m.text)+'</div>').join('');
   window.scrollTo(0,document.body.scrollHeight);
 }
 document.getElementById('send').onclick=sendMsg;
@@ -79,6 +122,7 @@ document.getElementById('txt').onkeydown=e=>{if(e.key=='Enter')sendMsg();};
 async function sendMsg(){
   let t=document.getElementById('txt').value.trim();if(!t)return;
   document.getElementById('txt').value='';
+  box.style.display='none';
   await fetch('/send',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({name:me,photo:myPhoto,text:t})});
   load();
