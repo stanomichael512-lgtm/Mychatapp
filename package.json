@@ -1,0 +1,1 @@
+{"name":"mychatapp","type":"module","scripts":{"start":"node chat.mjs"}}
