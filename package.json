@@ -1,1 +1,1 @@
-{"name":"mychatapp","type":"module","scripts":{"start":"node chat.mjs"}}
+{"name":"mychatapp","type":"module","scripts":{"start":"node chat2.mjs"}}
