@@ -13,6 +13,7 @@ header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;ju
 .person.active{background:#25d366;color:#fff}
 .person img{width:24px;height:24px;border-radius:50%;vertical-align:middle}
 .person small{font-size:11px;opacity:.8}
+.badge{background:#ff3b30;color:#fff;border-radius:50%;padding:2px 7px;font-size:12px;font-weight:bold}
 #chat{padding:10px;padding-bottom:140px}
 .m{background:#fff;border-radius:8px;padding:8px;margin:6px 0;max-width:80%}
 .me{background:#dcf8c6;margin-left:auto}
@@ -20,6 +21,10 @@ header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;ju
 .m audio{width:220px;max-width:100%}
 .tick{float:right;color:#999;font-size:13px;margin-left:8px}
 .tick.read{color:#34b7f1;font-weight:bold}
+.inboxItem{background:#fff;border-radius:10px;padding:12px;margin:8px 0;cursor:pointer;display:flex;align-items:center;gap:10px}
+.inboxItem img{width:44px;height:44px;border-radius:50%}
+.inboxItem .info{flex:1;min-width:0}
+.inboxItem .last{color:#666;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bar{position:fixed;bottom:0;left:0;right:0;background:#f0f0f0;padding:8px;display:flex;gap:6px}
 #txt{flex:1;padding:12px;border-radius:20px;border:1px solid #ccc;min-width:0}
 button{background:#25d366;border:0;border-radius:20px;padding:12px 14px;color:#fff}
@@ -55,13 +60,22 @@ let box=document.getElementById('emojis');
 box.innerHTML=[...list].map(e=>'<span>'+e+'</span>').join('');
 box.onclick=e=>{if(e.target.tagName=='SPAN'){let t=document.getElementById('txt');t.value+=e.target.textContent;t.focus();}};
 document.getElementById('emojiBtn').onclick=()=>{box.style.display=box.style.display=='block'?'none':'block';};
+function openChat(name){
+  current=name;
+  document.getElementById('title').textContent=
+    name=='group'?'MyChat - Group':name=='inbox'?'📥 Inbox':'DM: '+name;
+  heartbeat();load();
+}
 document.getElementById('people').onclick=e=>{
   let el=e.target.closest('.person');if(!el)return;
-  current=el.dataset.name;
-  document.getElementById('title').textContent=current=='group'?'MyChat - Group':'DM: '+current;
-  heartbeat();load();
+  openChat(el.dataset.name);
+};
+document.getElementById('chat').onclick=e=>{
+  let el=e.target.closest('.inboxItem');if(!el)return;
+  openChat(el.dataset.name);
 };
 document.getElementById('micBtn').onclick=async()=>{
+  if(current=='inbox'){alert('Chagua mtu kwanza kwa Inbox');return;}
   let btn=document.getElementById('micBtn');
   if(recording){recorder.stop();return;}
   try{
@@ -115,16 +129,21 @@ document.getElementById('join').onclick=()=>{
 };
 function save(){localStorage.setItem('name',me);localStorage.setItem('photo',myPhoto);showApp();}
 async function load(){
-  await fetch('/read',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({name:me,chat:current})});
+  if(current!='inbox'){
+    await fetch('/read',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:me,chat:current})});
+  }
   let ur=await fetch('/users');let people=await ur.json();
+  let r=await fetch('/msgs');let data=await r.json();
+  let unreadTotal=data.filter(m=>m.to==me&&!(m.readBy||[]).includes(me)).length;
   document.getElementById('people').innerHTML=
+    '<span class="person '+(current=='inbox'?'active':'')+'" data-name="inbox">📥 Inbox '+
+    (unreadTotal?'<span class="badge">'+unreadTotal+'</span>':'')+'<br><small>DM zako</small></span> '+
     '<span class="person '+(current=='group'?'active':'')+'" data-name="group">👥 Group<br><small>wote</small></span> '+
     people.filter(p=>p.name!=me).map(p=>
     '<span class="person '+(current==p.name?'active':'')+'" data-name="'+p.name+'">'+
     (p.online?'🟢 ':'⚪ ')+(p.photo?'<img src="'+p.photo+'"> ':'')+p.name+
     '<br><small>'+(p.online?'online':'offline')+'</small></span>').join(' ');
-  let r=await fetch('/msgs');let data=await r.json();
   if(!first&&data.length>last){
     data.slice(last).forEach(m=>{
       if(m.name!=me&&(m.to=='group'||m.to==me))
@@ -132,6 +151,23 @@ async function load(){
     });
   }
   first=false;last=data.length;
+  if(current=='inbox'){
+    let names=[...new Set(data.filter(m=>m.to==me||m.name==me&&m.to&&m.to!='group')
+      .map(m=>m.name==me?m.to:m.name))];
+    document.getElementById('chat').innerHTML=names.length?names.map(n=>{
+      let conv=data.filter(m=>(m.name==me&&m.to==n)||(m.name==n&&m.to==me));
+      let lastMsg=conv[conv.length-1];
+      let unread=conv.filter(m=>m.to==me&&!(m.readBy||[]).includes(me)).length;
+      let person=people.find(p=>p.name==n)||{};
+      return '<div class="inboxItem" data-name="'+n+'">'+
+      (person.photo?'<img src="'+person.photo+'">':'<span style="font-size:36px">👤</span>')+
+      '<div class="info"><b>'+(person.online?'🟢 ':'⚪ ')+n+'</b>'+
+      '<div class="last">'+(lastMsg.name==me?'Wewe: ':'')+lastMsg.text+'</div></div>'+
+      (unread?'<span class="badge">'+unread+'</span>':'')+'</div>';
+    }).join('')
+    :'<p style="text-align:center;color:#666">Inbox iko empty 📥<br>Hakuna DM bado</p>';
+    return;
+  }
   let shown=data.filter(m=>current=='group'
     ? (!m.to||m.to=='group')
     : ((m.name==me&&m.to==current)||(m.name==current&&m.to==me)));
@@ -150,6 +186,7 @@ async function load(){
 document.getElementById('send').onclick=sendMsg;
 document.getElementById('txt').onkeydown=e=>{if(e.key=='Enter')sendMsg();};
 async function sendMsg(){
+  if(current=='inbox'){alert('Chagua mtu kwanza kwa Inbox');return;}
   let t=document.getElementById('txt').value.trim();if(!t)return;
   document.getElementById('txt').value='';box.style.display='none';
   await fetch('/send',{method:'POST',headers:{'Content-Type':'application/json'},
