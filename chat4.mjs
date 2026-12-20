@@ -9,14 +9,17 @@ const page=`<!doctype html><html><head><meta charset="utf-8">
 body{font-family:sans-serif;margin:0;background:#ece5dd}
 header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;justify-content:space-between}
 #people{background:#fff;padding:8px;display:none;gap:6px;overflow-x:auto;white-space:nowrap}
-.person{display:inline-block;background:#e7f6ec;border:1px solid #25d366;border-radius:20px;padding:8px 12px;cursor:pointer}
+.person{display:inline-block;background:#e7f6ec;border:1px solid #25d366;border-radius:20px;padding:8px 12px;cursor:pointer;text-align:center}
 .person.active{background:#25d366;color:#fff}
 .person img{width:24px;height:24px;border-radius:50%;vertical-align:middle}
+.person small{font-size:11px;opacity:.8}
 #chat{padding:10px;padding-bottom:140px}
 .m{background:#fff;border-radius:8px;padding:8px;margin:6px 0;max-width:80%}
 .me{background:#dcf8c6;margin-left:auto}
 .m img{width:32px;height:32px;border-radius:50%;vertical-align:middle}
 .m audio{width:220px;max-width:100%}
+.tick{float:right;color:#999;font-size:13px;margin-left:8px}
+.tick.read{color:#34b7f1;font-weight:bold}
 #bar{position:fixed;bottom:0;left:0;right:0;background:#f0f0f0;padding:8px;display:flex;gap:6px}
 #txt{flex:1;padding:12px;border-radius:20px;border:1px solid #ccc;min-width:0}
 button{background:#25d366;border:0;border-radius:20px;padding:12px 14px;color:#fff}
@@ -56,7 +59,7 @@ document.getElementById('people').onclick=e=>{
   let el=e.target.closest('.person');if(!el)return;
   current=el.dataset.name;
   document.getElementById('title').textContent=current=='group'?'MyChat - Group':'DM: '+current;
-  load();
+  heartbeat();load();
 };
 document.getElementById('micBtn').onclick=async()=>{
   let btn=document.getElementById('micBtn');
@@ -97,10 +100,11 @@ function showApp(){
   document.getElementById('chat').style.display='block';
   document.getElementById('people').style.display='block';
   document.getElementById('bar').style.display='flex';
-  heartbeat();load();setInterval(load,2000);setInterval(heartbeat,10000);
+  heartbeat();load();setInterval(load,2000);setInterval(heartbeat,5000);
 }
 function heartbeat(){
-  fetch('/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:me,photo:myPhoto})});
+  fetch('/join',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name:me,photo:myPhoto,reading:current})});
 }
 document.getElementById('join').onclick=()=>{
   me=document.getElementById('name').value.trim();
@@ -111,12 +115,15 @@ document.getElementById('join').onclick=()=>{
 };
 function save(){localStorage.setItem('name',me);localStorage.setItem('photo',myPhoto);showApp();}
 async function load(){
+  await fetch('/read',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name:me,chat:current})});
   let ur=await fetch('/users');let people=await ur.json();
   document.getElementById('people').innerHTML=
-    '<span class="person '+(current=='group'?'active':'')+'" data-name="group">👥 Group</span> '+
+    '<span class="person '+(current=='group'?'active':'')+'" data-name="group">👥 Group<br><small>wote</small></span> '+
     people.filter(p=>p.name!=me).map(p=>
     '<span class="person '+(current==p.name?'active':'')+'" data-name="'+p.name+'">'+
-    (p.photo?'<img src="'+p.photo+'"> ':'')+p.name+'</span>').join(' ');
+    (p.online?'🟢 ':'⚪ ')+(p.photo?'<img src="'+p.photo+'"> ':'')+p.name+
+    '<br><small>'+(p.online?'online':'offline')+'</small></span>').join(' ');
   let r=await fetch('/msgs');let data=await r.json();
   if(!first&&data.length>last){
     data.slice(last).forEach(m=>{
@@ -128,9 +135,15 @@ async function load(){
   let shown=data.filter(m=>current=='group'
     ? (!m.to||m.to=='group')
     : ((m.name==me&&m.to==current)||(m.name==current&&m.to==me)));
-  document.getElementById('chat').innerHTML=shown.length?shown.map(m=>
-    '<div class="m '+(m.name==me?'me':'')+'">'+(m.photo?'<img src="'+m.photo+'"> ':'')+
-    '<b>'+m.name+'</b><br>'+(m.audio?'<audio controls src="'+m.audio+'"></audio>':m.text)+'</div>').join('')
+  document.getElementById('chat').innerHTML=shown.length?shown.map(m=>{
+    let tick='';
+    if(m.name==me){
+      let read=m.readBy&&m.readBy.length>0;
+      tick='<span class="tick '+(read?'read':'')+'">'+(read?'✓✓':'✓')+'</span>';
+    }
+    return '<div class="m '+(m.name==me?'me':'')+'">'+(m.photo?'<img src="'+m.photo+'"> ':'')+
+    '<b>'+m.name+'</b><br>'+(m.audio?'<audio controls src="'+m.audio+'"></audio>':m.text)+tick+'</div>';
+  }).join('')
     :'<p style="text-align:center;color:#666">Hakuna messages hapa bado, anza kuandika 👇</p>';
   window.scrollTo(0,document.body.scrollHeight);
 }
@@ -163,9 +176,26 @@ http.createServer(async(req,res)=>{
   else if(req.url=='/msgs'){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(msgs));}
   else if(req.url=='/users'){
     res.writeHead(200,{'Content-Type':'application/json'});
-    res.end(JSON.stringify(Object.keys(users).map(n=>({name:n,photo:users[n]}))));
+    res.end(JSON.stringify(Object.keys(users).map(n=>({
+      name:n,photo:users[n].photo,online:Date.now()-users[n].last<12000
+    }))));
   }
-  else if(req.url=='/join'&&req.method=='POST')body(req,d=>{if(d.name)users[d.name]=d.photo;res.end('ok');});
-  else if(req.url=='/send'&&req.method=='POST')body(req,d=>{msgs.push(d);res.end('ok');});
+  else if(req.url=='/join'&&req.method=='POST')body(req,d=>{
+    if(d.name)users[d.name]={photo:d.photo,last:Date.now(),reading:d.reading};
+    res.end('ok');
+  });
+  else if(req.url=='/read'&&req.method=='POST')body(req,d=>{
+    msgs.forEach(m=>{
+      let mine=d.chat=='group'
+        ? (!m.to||m.to=='group')
+        : (m.name==d.chat&&m.to==d.name);
+      if(mine&&m.name!=d.name){
+        m.readBy=m.readBy||[];
+        if(!m.readBy.includes(d.name))m.readBy.push(d.name);
+      }
+    });
+    res.end('ok');
+  });
+  else if(req.url=='/send'&&req.method=='POST')body(req,d=>{d.readBy=[];msgs.push(d);res.end('ok');});
   else{res.writeHead(404);res.end('not found');}
 }).listen(process.env.PORT||3000);
