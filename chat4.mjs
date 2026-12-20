@@ -7,7 +7,8 @@ const page=`<!doctype html><html><head><meta charset="utf-8">
 <meta name="theme-color" content="#075e54">
 <style>
 body{font-family:sans-serif;margin:0;background:#ece5dd}
-header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;justify-content:space-between}
+header{background:#075e54;color:#fff;padding:14px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+header button{background:transparent;font-size:20px;padding:6px}
 #people{background:#fff;padding:8px;display:none;gap:6px;overflow-x:auto;white-space:nowrap}
 .person{display:inline-block;background:#e7f6ec;border:1px solid #25d366;border-radius:20px;padding:8px 12px;cursor:pointer;text-align:center}
 .person.active{background:#25d366;color:#fff}
@@ -34,8 +35,13 @@ button{background:#25d366;border:0;border-radius:20px;padding:12px 14px;color:#f
 #emojis span{cursor:pointer;padding:4px}
 #login{padding:20px;text-align:center}
 input{padding:12px;margin:6px;width:80%}
+#profilePanel{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10}
+#profileCard{background:#fff;margin:60px 20px;border-radius:16px;padding:20px;text-align:center}
+#profilePreview{width:110px;height:110px;border-radius:50%;object-fit:cover;background:#ddd}
+#cancelProfile{background:#999}
 </style></head><body>
-<header><span id="title">MyChat - Group</span><button id="bell">🔔</button></header>
+<header><span id="title">MyChat - Group</span><span>
+<button id="profileBtn">👤</button><button id="bell">🔔</button></span></header>
 <div id="login">
 <h3>Welcome to MyChat</h3>
 <input id="name" placeholder="Your name"><br>
@@ -51,15 +57,56 @@ input{padding:12px;margin:6px;width:80%}
 <button id="micBtn">🎤</button>
 <button id="send">Send</button>
 </div>
+<div id="profilePanel"><div id="profileCard">
+<h3>My Profile</h3>
+<img id="profilePreview"><br>
+<input id="profileName" placeholder="Your name"><br>
+<input id="profilePhoto" type="file" accept="image/*"><br>
+<button id="saveProfile">Save</button>
+<button id="cancelProfile">Cancel</button>
+<p style="color:#666;font-size:13px">Other people will see this picture and name</p>
+</div></div>
 <script>
 let me=localStorage.getItem('name')||'',myPhoto=localStorage.getItem('photo')||'',last=0,first=true;
-let current='group',recorder=null,chunks=[],recording=false;
+let current='group',recorder=null,chunks=[],recording=false,newPhoto='';
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 let list='😀😁😂🤣😊😍😘😎🤩🥳😢😭😡👍👎👏🙏💪🔥❤️💔🎉🎂⚽🏀🚗📱💰✅❌⭐🌹☀️🌙🍕🍔☕';
 let box=document.getElementById('emojis');
 box.innerHTML=[...list].map(e=>'<span>'+e+'</span>').join('');
 box.onclick=e=>{if(e.target.tagName=='SPAN'){let t=document.getElementById('txt');t.value+=e.target.textContent;t.focus();}};
 document.getElementById('emojiBtn').onclick=()=>{box.style.display=box.style.display=='block'?'none':'block';};
+function processPhoto(file,cb){
+  let img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{
+    let c=document.createElement('canvas');c.width=200;c.height=200;
+    let x=c.getContext('2d'),s=Math.min(img.width,img.height);
+    x.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,200,200);
+    URL.revokeObjectURL(url);cb(c.toDataURL('image/jpeg',0.8));
+  };
+  img.src=url;
+}
+document.getElementById('profileBtn').onclick=()=>{
+  if(!me){alert('Join first');return;}
+  newPhoto=myPhoto;
+  document.getElementById('profileName').value=me;
+  document.getElementById('profilePreview').src=myPhoto||'';
+  document.getElementById('profilePanel').style.display='block';
+};
+document.getElementById('profilePhoto').onchange=e=>{
+  let f=e.target.files[0];if(!f)return;
+  processPhoto(f,p=>{newPhoto=p;document.getElementById('profilePreview').src=p;});
+};
+document.getElementById('cancelProfile').onclick=()=>{
+  document.getElementById('profilePanel').style.display='none';
+};
+document.getElementById('saveProfile').onclick=()=>{
+  let n=document.getElementById('profileName').value.trim();
+  if(!n){alert('Please enter your name');return;}
+  me=n;myPhoto=newPhoto;
+  localStorage.setItem('name',me);localStorage.setItem('photo',myPhoto);
+  document.getElementById('profilePanel').style.display='none';
+  heartbeat();load();alert('Profile saved ✅');
+};
 function openChat(name){
   current=name;
   document.getElementById('title').textContent=
@@ -124,7 +171,7 @@ document.getElementById('join').onclick=()=>{
   me=document.getElementById('name').value.trim();
   if(!me){alert('Please enter your name');return;}
   let f=document.getElementById('photo').files[0];
-  if(f){let r=new FileReader();r.onload=()=>{myPhoto=r.result;save();};r.readAsDataURL(f);}
+  if(f)processPhoto(f,p=>{myPhoto=p;save();});
   else save();
 };
 function save(){localStorage.setItem('name',me);localStorage.setItem('photo',myPhoto);showApp();}
