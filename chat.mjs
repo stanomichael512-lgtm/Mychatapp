@@ -1,0 +1,8 @@
+import http from 'http'
+let msgs=[]
+const page=`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyChat</title><style>body{font-family:sans-serif;margin:0;background:#ece5dd}#top{background:#075e54;color:#fff;padding:15px;font-size:20px}#box{height:75vh;overflow:auto;padding:10px}.m{background:#fff;padding:8px 12px;margin:6px;border-radius:10px;max-width:75%}.me{background:#dcf8c6;margin-left:auto}#bar{display:flex;padding:8px;background:#f0f0f0}input{flex:1;padding:12px;border-radius:20px;border:1px solid #ccc}button{background:#25d366;color:#fff;border:0;border-radius:50%;width:48px;margin-left:6px}</style></head><body><div id="top">MyChatApp</div><div id="box"></div><div id="bar"><input id="t" placeholder="Andika message..."><button onclick="send()">➤</button></div><script>let name=prompt('Jina lako?')||'Mtu';async function load(){let r=await fetch('/messages');let d=await r.json();box.innerHTML=d.map(m=>'<div class="m '+(m.name==name?'me':'')+'"><b>'+m.name+'</b><br>'+m.text+'</div>').join('');box.scrollTop=box.scrollHeight}async function send(){if(!t.value)return;await fetch('/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,text:t.value})});t.value='';load()}setInterval(load,1000);load()</script></body></html>`
+http.createServer((req,res)=>{
+ if(req.url=='/'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(page)}
+ else if(req.url=='/messages'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(msgs))}
+ else if(req.url=='/send'){let b='';req.on('data',c=>b+=c);req.on('end',()=>{msgs.push(JSON.parse(b));res.end('ok')})}
+}).listen(process.env.PORT||3000,()=>console.log('CHAT IMEWAKA!'))
