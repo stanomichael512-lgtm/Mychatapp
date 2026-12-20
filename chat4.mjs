@@ -32,7 +32,7 @@ http.createServer(async(req,res)=>{
  if(u.pathname=='/manifest.json'){res.setHeader('content-type','application/manifest+json');return res.end(JSON.stringify({name:'Mychatapp',short_name:'Mychatapp',start_url:'/',scope:'/',display:'standalone',background_color:'#075e54',theme_color:'#075e54',icons:[192,512].map(s=>({src:'/icon-'+s+'.png',sizes:s+'x'+s,type:'image/png',purpose:'any'}))}))}
  if(u.pathname=='/sw.js'){res.setHeader('content-type','text/javascript');return res.end("self.addEventListener('fetch',e=>{})")}
  let im=u.pathname.match(/^\/icon-(192|512)\.png$/);
- if(im){let s=im[1];if(!icons[s])icons[s]=Buffer.from(await(await fetch(iconUrl(s))).arrayBuffer());res.setHeader('content-type','image/png');return res.end(icons[s])}
+ if(im){let s=im[1];if(!icons[s])icons[s]=Buffer.from(await(await fetch(iconUrl(s),{headers:{'user-agent':'Mozilla/5.0 Mychatapp/1.0'}})).arrayBuffer());res.setHeader('content-type','image/png');return res.end(icons[s])}
  if(u.pathname=='/data'){let d=await body(req);users[d.name]={name:d.name,pic:d.pic||'/icon-192.png',t:Date.now()};res.setHeader('content-type','application/json');return res.end(JSON.stringify({msgs,users:Object.values(users).filter(x=>Date.now()-x.t<10000)}))}
  if(u.pathname=='/send'){let d=await body(req);if(d.text)msgs.push(d);msgs=msgs.slice(-200);return res.end('ok')}
  res.setHeader('content-type','text/html');res.end(page);
